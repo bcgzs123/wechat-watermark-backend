@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>阿乐去水印 - 管理后台</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #333; }
+
+    /* 登录页 */
+    .login-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+    .login-box { background: #fff; border-radius: 12px; padding: 40px; width: 380px; box-shadow: 0 2px 12px rgba(0,0,0,0.1); }
+    .login-box h1 { text-align: center; font-size: 22px; margin-bottom: 8px; }
+    .login-box p { text-align: center; color: #999; font-size: 14px; margin-bottom: 24px; }
+    .login-box input { width: 100%; padding: 12px 16px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 16px; outline: none; }
+    .login-box input:focus { border-color: #4A90D9; }
+    .btn-primary { width: 100%; padding: 12px; background: #4A90D9; color: #fff; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; }
+    .btn-primary:hover { background: #357ABD; }
+
+    /* 后台布局 */
+    .admin-page { display: none; }
+    .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 200px; background: #001529; color: #fff; padding-top: 20px; }
+    .sidebar-title { padding: 0 20px 20px; font-size: 16px; font-weight: bold; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 10px; }
+    .sidebar-item { padding: 12px 20px; cursor: pointer; color: rgba(255,255,255,0.65); font-size: 14px; transition: all 0.2s; }
+    .sidebar-item:hover, .sidebar-item.active { background: #1890ff; color: #fff; }
+
+    .main { margin-left: 200px; padding: 24px; }
+
+    /* 统计卡片 */
+    .stats-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .stat-card .label { color: #999; font-size: 13px; margin-bottom: 8px; }
+    .stat-card .value { font-size: 28px; font-weight: bold; color: #333; }
+    .stat-card .value.blue { color: #4A90D9; }
+    .stat-card .value.green { color: #52c41a; }
+    .stat-card .value.orange { color: #FF6B35; }
+
+    /* 面板 */
+    .panel { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    .panel-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #f0f0f0; }
+
+    /* 操作区 */
+    .action-bar { display: flex; gap: 12px; margin-bottom: 16px; align-items: center; flex-wrap: wrap; }
+    .action-bar input { padding: 8px 14px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; outline: none; width: 260px; }
+    .action-bar input:focus { border-color: #4A90D9; }
+    .btn { padding: 8px 20px; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; }
+    .btn-sm { padding: 5px 14px; font-size: 12px; border-radius: 4px; }
+    .btn-blue { background: #4A90D9; color: #fff; }
+    .btn-blue:hover { background: #357ABD; }
+    .btn-green { background: #52c41a; color: #fff; }
+    .btn-green:hover { background: #3dad09; }
+    .btn-red { background: #ff4d4f; color: #fff; }
+    .btn-red:hover { background: #d9363e; }
+    .btn-orange { background: #FF6B35; color: #fff; }
+    .btn-orange:hover { background: #e55a2b; }
+    .btn-default { background: #f5f5f5; color: #666; border: 1px solid #ddd; }
+    .btn-default:hover { background: #e8e8e8; }
+
+    select { padding: 8px 14px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; outline: none; }
+
+    /* 表格 */
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    thead { background: #fafafa; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #f0f0f0; }
+    th { color: #666; font-weight: 500; }
+    td { color: #333; }
+    .openid { font-family: monospace; font-size: 12px; color: #999; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .vip-badge { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; }
+    .vip-badge.active { background: #f6ffed; color: #52c41a; border: 1px solid #b7eb8f; }
+    .vip-badge.inactive { background: #f5f5f5; color: #999; border: 1px solid #e0e0e0; }
+    .actions { display: flex; gap: 6px; }
+
+    /* 弹窗 */
+    .modal-mask { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 1000; align-items: center; justify-content: center; }
+    .modal-mask.show { display: flex; }
+    .modal { background: #fff; border-radius: 12px; padding: 28px; width: 420px; max-width: 90vw; box-shadow: 0 4px 20px rgba(0,0,0,0.15); }
+    .modal h3 { font-size: 18px; margin-bottom: 20px; }
+    .modal-row { margin-bottom: 16px; }
+    .modal-row label { display: block; font-size: 13px; color: #666; margin-bottom: 6px; }
+    .modal-row input, .modal-row select { width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; outline: none; }
+    .modal-row input:focus, .modal-row select:focus { border-color: #4A90D9; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+
+    /* toast */
+    .toast { position: fixed; top: 20px; right: 20px; padding: 12px 24px; border-radius: 8px; color: #fff; font-size: 14px; z-index: 2000; display: none; }
+    .toast.show { display: block; animation: fadeIn 0.3s; }
+    .toast.success { background: #52c41a; }
+    .toast.error { background: #ff4d4f; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* 页面区块 */
+    .page-section { display: none; }
+    .page-section.active { display: block; }
+
+    .empty { text-align: center; color: #999; padding: 40px; }
+    .time { color: #999; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- 登录页 -->
+<div class="login-page" id="loginPage">
+  <div class="login-box">
+    <h1>管理后台</h1>
+    <p>阿乐一键免费去水印</p>
+    <input type="password" id="adminKeyInput" placeholder="请输入管理员密钥" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn-primary" onclick="doLogin()">登 录</button>
+  </div>
+</div>
+
+<!-- 后台主页 -->
+<div class="admin-page" id="adminPage">
+  <!-- 侧边栏 -->
+  <div class="sidebar">
+    <div class="sidebar-title">阿乐去水印后台</div>
+    <div class="sidebar-item active" onclick="switchPage('dashboard')">数据概览</div>
+    <div class="sidebar-item" onclick="switchPage('users')">用户管理</div>
+    <div class="sidebar-item" onclick="switchPage('operate')">开通 / 充值</div>
+    <div class="sidebar-item" onclick="switchPage('codes')">卡密管理</div>
+    <div class="sidebar-item" onclick="doLogout()" style="margin-top:auto; border-top:1px solid rgba(255,255,255,0.1); padding-top:20px;">退出登录</div>
+  </div>
+
+  <!-- 主内容 -->
+  <div class="main">
+    <!-- 数据概览 -->
+    <div class="page-section active" id="page-dashboard">
+      <div class="stats-row">
+        <div class="stat-card"><div class="label">总用户数</div><div class="value blue" id="statTotal">-</div></div>
+        <div class="stat-card"><div class="label">VIP用户</div><div class="value green" id="statVip">-</div></div>
+        <div class="stat-card"><div class="label">今日新增</div><div class="value orange" id="statToday">-</div></div>
+        <div class="stat-card"><div class="label">总订单数</div><div class="value" id="statOrders">-</div></div>
+        <div class="stat-card"><div class="label">卡密数量</div><div class="value blue" id="statCodes">-</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">最近用户</div>
+        <table>
+          <thead><tr><th>#ID</th><th>用户ID(openid)</th><th>昵称</th><th>VIP</th><th>剩余次数</th><th>注册时间</th></tr></thead>
+          <tbody id="recentUsersBody"><tr><td colspan="6" class="empty">加载中...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 用户管理 -->
+    <div class="page-section" id="page-users">
+      <div class="panel">
+        <div class="panel-title">全部用户</div>
+        <div class="action-bar">
+          <input type="text" id="searchInput" placeholder="输入用户ID搜索" onkeydown="if(event.key==='Enter')searchUser()">
+          <button class="btn btn-blue" onclick="searchUser()">搜索</button>
+          <button class="btn btn-default" onclick="loadAllUsers()">刷新列表</button>
+        </div>
+        <table>
+          <thead><tr><th>#ID</th><th>用户ID(openid)</th><th>昵称</th><th>VIP</th><th>VIP到期</th><th>剩余次数</th><th>免费体验</th><th>注册时间</th><th>操作</th></tr></thead>
+          <tbody id="usersBody"><tr><td colspan="9" class="empty">加载中...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 开通/充值 -->
+    <div class="page-section" id="page-operate">
+      <div class="panel">
+        <div class="panel-title">开通VIP / 充值次数</div>
+        <div class="modal-row">
+          <label>用户ID（用户的openid，在小程序"我的"页面可复制）</label>
+          <input type="text" id="opOpenid" placeholder="粘贴用户的openid">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px;">
+          <div class="panel" style="box-shadow:none;border:1px solid #f0f0f0;">
+            <div class="panel-title">开通VIP</div>
+            <div class="modal-row">
+              <label>VIP时长</label>
+              <select id="opVipDays">
+                <option value="7">7天</option>
+                <option value="30" selected>30天</option>
+                <option value="90">90天</option>
+                <option value="365">365天</option>
+                <option value="-1">永久</option>
+              </select>
+            </div>
+            <button class="btn btn-green" style="width:100%" onclick="opSetVip()">开通VIP</button>
+          </div>
+          <div class="panel" style="box-shadow:none;border:1px solid #f0f0f0;">
+            <div class="panel-title">充值次数</div>
+            <div class="modal-row">
+              <label>操作方式</label>
+              <select id="opCountMode">
+                <option value="add">累加次数</option>
+                <option value="set">设置次数</option>
+              </select>
+            </div>
+            <div class="modal-row">
+              <label>次数</label>
+              <input type="number" id="opCountNum" value="10" min="1">
+            </div>
+            <button class="btn btn-orange" style="width:100%" onclick="opSetCount()">确认充值</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">快捷操作</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <div class="modal-row" style="margin:0;">
+            <label>用户ID</label>
+            <input type="text" id="quickOpenid" placeholder="粘贴用户ID" style="width:280px;">
+          </div>
+          <button class="btn btn-red btn-sm" onclick="opCancelVip()" style="margin-top:20px;">取消VIP</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 卡密管理 -->
+    <div class="page-section" id="page-codes">
+      <!-- 生成卡密 -->
+      <div class="panel">
+        <div class="panel-title">生成卡密</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr 120px;gap:12px;align-items:end;">
+          <div class="modal-row" style="margin:0;">
+            <label>VIP类型</label>
+            <select id="codeType">
+              <option value="weekly" data-days="7">周卡 (7天)</option>
+              <option value="monthly" data-days="30" selected>月卡 (30天)</option>
+              <option value="yearly" data-days="365">年卡 (365天)</option>
+              <option value="permanent" data-days="-1">永久卡</option>
+            </select>
+          </div>
+          <div class="modal-row" style="margin:0;">
+            <label>生成数量</label>
+            <input type="number" id="codeCount" value="10" min="1" max="500">
+          </div>
+          <div class="modal-row" style="margin:0;">
+            <label>自动复制到剪贴板</label>
+            <label style="font-weight:normal;display:flex;align-items:center;gap:8px;padding-top:8px;">
+              <input type="checkbox" id="codeAutoCopy" checked style="width:auto;"> 生成后自动复制
+            </label>
+          </div>
+          <button class="btn btn-green" onclick="generateCodes()" style="height:42px;">生成卡密</button>
+        </div>
+        <!-- 生成结果展示区 -->
+        <div id="codeResultBox" style="display:none;margin-top:16px;padding:16px;background:#f6ffed;border:1px solid #b7eb8f;border-radius:8px;max-height:300px;overflow-y:auto;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="color:#52c41a;">生成成功！</strong>
+            <button class="btn btn-sm btn-blue" onclick="copyAllCodes()">一键复制全部</button>
+          </div>
+          <div id="codeResultList" style="font-family:monospace;font-size:13px;line-height:2;word-break:break-all;"></div>
+        </div>
+      </div>
+
+      <!-- 卡密列表 -->
+      <div class="panel">
+        <div class="panel-title">
+          卡密列表
+          <button class="btn btn-default btn-sm" onclick="loadCodes()" style="margin-left:12px;">刷新</button>
+        </div>
+        <table>
+          <thead><tr><th>卡密</th><th>类型</th><th>天数</th><th>状态</th><th>使用者</th><th>使用时间</th><th>生成时间</th><th>操作</th></tr></thead>
+          <tbody id="codesBody"><tr><td colspan="8" class="empty">加载中...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 自动使用当前域名，兼容本地开发和生产部署
+  var API_BASE = window.location.origin;
+  var adminToken = localStorage.getItem('adminToken') || '';
+  var adminKey = localStorage.getItem('adminKey') || '';
+
+  // 自动登录
+  if (adminToken) {
+    showAdmin();
+  }
+
+  // ========== 登录 ==========
+  function doLogin() {
+    var key = document.getElementById('adminKeyInput').value.trim();
+    if (!key) return showToast('请输入管理员密钥', 'error');
+    fetch(API_BASE + '/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminKey: key })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.code === 0) {
+        adminToken = data.data.token;
+        adminKey = key;
+        localStorage.setItem('adminToken', adminToken);
+        localStorage.setItem('adminKey', adminKey);
+        showAdmin();
+      } else {
+        showToast(data.msg || '登录失败', 'error');
+      }
+    })
+    .catch(function() { showToast('网络错误，请检查后端是否启动', 'error'); });
+  }
+
+  function doLogout() {
+    adminToken = '';
+    adminKey = '';
+    localStorage.removeItem('adminToken');
+    localStorage.removeItem('adminKey');
+    document.getElementById('adminPage').style.display = 'none';
+    document.getElementById('loginPage').style.display = 'flex';
+  }
+
+  function showAdmin() {
+    document.getElementById('loginPage').style.display = 'none';
+    document.getElementById('adminPage').style.display = 'block';
+    loadStats();
+    loadAllUsers();
+  }
+
+  // ========== 通用请求 ==========
+  function adminFetch(path, options) {
+    var headers = { 'x-admin-key': adminKey };
+    if (options && options.body) headers['Content-Type'] = 'application/json';
+    return fetch(API_BASE + path, Object.assign({}, options, { headers: headers })).then(function(r) { return r.json(); });
+  }
+
+  // ========== 切换页面 ==========
+  function switchPage(name) {
+    document.querySelectorAll('.page-section').forEach(function(el) { el.classList.remove('active'); });
+    document.getElementById('page-' + name).classList.add('active');
+    document.querySelectorAll('.sidebar-item').forEach(function(el) { el.classList.remove('active'); });
+    event.target.classList.add('active');
+    if (name === 'dashboard') loadStats();
+    if (name === 'users') loadAllUsers();
+    if (name === 'codes') loadCodes();
+  }
+
+  // ========== 统计 ==========
+  function loadStats() {
+    adminFetch('/api/admin/stats').then(function(data) {
+      if (data.code === 0) {
+        document.getElementById('statTotal').textContent = data.data.totalUsers;
+        document.getElementById('statVip').textContent = data.data.vipCount;
+        document.getElementById('statToday').textContent = data.data.todayNewUsers;
+        document.getElementById('statOrders').textContent = data.data.orderCount;
+        document.getElementById('statCodes').textContent = data.data.codeCount || 0;
+      }
+    });
+    // 最近用户（取前10）
+    adminFetch('/api/admin/users').then(function(data) {
+      if (data.code === 0) {
+        var list = data.data.users.slice(0, 10);
+        var html = '';
+        list.forEach(function(u) {
+          html += '<tr><td style="color:#4A90D9;font-weight:600;">' + (u.id ? '#' + u.id : '-') + '</td>';
+          html += '<td class="openid" title="' + u.openid + '">' + u.openid + '</td><td>' + (u.nickname || '-') + '</td>';
+          html += '<td>' + vipBadge(u.isVip) + '</td><td>' + u.parseCount + '</td>';
+          html += '<td class="time">' + formatTime(u.createdAt) + '</td></tr>';
+        });
+        document.getElementById('recentUsersBody').innerHTML = html || '<tr><td colspan="6" class="empty">暂无用户</td></tr>';
+      }
+    });
+  }
+
+  // ========== 用户列表 ==========
+  function loadAllUsers() {
+    adminFetch('/api/admin/users').then(function(data) {
+      if (data.code === 0) {
+        renderUsers(data.data.users);
+      }
+    });
+  }
+
+  function searchUser() {
+    var openid = document.getElementById('searchInput').value.trim();
+    if (!openid) return showToast('请输入用户ID', 'error');
+    adminFetch('/api/admin/user/' + encodeURIComponent(openid)).then(function(data) {
+      if (data.code === 0) {
+        renderUsers([data.data]);
+      } else {
+        showToast(data.msg || '用户不存在', 'error');
+      }
+    });
+  }
+
+  function renderUsers(users) {
+    if (!users.length) {
+      document.getElementById('usersBody').innerHTML = '<tr><td colspan="9" class="empty">暂无用户</td></tr>';
+      return;
+    }
+    var html = '';
+    users.forEach(function(u) {
+      html += '<tr>';
+      html += '<td style="color:#4A90D9;font-weight:600;">' + (u.id ? '#' + u.id : '-') + '</td>';
+      html += '<td class="openid" title="' + u.openid + '">' + u.openid + '</td>';
+      html += '<td>' + (u.nickname || '-') + '</td>';
+      html += '<td>' + vipBadge(u.isVip) + '</td>';
+      html += '<td class="time">' + (u.isVip ? (u.vipExpireTime ? formatTime(u.vipExpireTime) : '永久') : '-') + '</td>';
+      html += '<td>' + u.parseCount + '</td>';
+      html += '<td>' + (u.freeTrialUsed ? '已使用' : '未使用') + '</td>';
+      html += '<td class="time">' + formatTime(u.createdAt) + '</td>';
+      html += '<td class="actions">';
+      html += '<button class="btn btn-green btn-sm" onclick="quickVip(\'' + u.openid + '\')">开通VIP</button>';
+      html += '<button class="btn btn-orange btn-sm" onclick="quickAddCount(\'' + u.openid + '\')">+10次</button>';
+      html += '</td></tr>';
+    });
+    document.getElementById('usersBody').innerHTML = html;
+  }
+
+  // ========== 开通操作 ==========
+  function quickVip(openid) {
+    document.getElementById('opOpenid').value = openid;
+    switchPage('operate');
+    document.querySelectorAll('.sidebar-item').forEach(function(el, i) {
+      if (el.textContent.indexOf('开通') > -1) el.classList.add('active');
+    });
+  }
+
+  function quickAddCount(openid) {
+    document.getElementById('opOpenid').value = openid;
+    document.getElementById('opCountNum').value = 10;
+    document.getElementById('opCountMode').value = 'add';
+    switchPage('operate');
+    document.querySelectorAll('.sidebar-item').forEach(function(el) {
+      if (el.textContent.indexOf('开通') > -1) el.classList.add('active');
+    });
+  }
+
+  function opSetVip() {
+    var openid = document.getElementById('opOpenid').value.trim();
+    var days = document.getElementById('opVipDays').value;
+    if (!openid) return showToast('请输入用户ID', 'error');
+    adminFetch('/api/admin/set-vip', {
+      method: 'POST',
+      body: JSON.stringify({ openid: openid, days: parseInt(days) })
+    }).then(function(data) {
+      if (data.code === 0) {
+        showToast(data.msg, 'success');
+      } else {
+        showToast(data.msg || '操作失败', 'error');
+      }
+    });
+  }
+
+  function opSetCount() {
+    var openid = document.getElementById('opOpenid').value.trim();
+    var count = parseInt(document.getElementById('opCountNum').value);
+    var mode = document.getElementById('opCountMode').value;
+    if (!openid) return showToast('请输入用户ID', 'error');
+    if (!count || count < 1) return showToast('请输入有效次数', 'error');
+    adminFetch('/api/admin/set-count', {
+      method: 'POST',
+      body: JSON.stringify({ openid: openid, count: count, mode: mode })
+    }).then(function(data) {
+      if (data.code === 0) {
+        showToast(data.msg, 'success');
+      } else {
+        showToast(data.msg || '操作失败', 'error');
+      }
+    });
+  }
+
+  function opCancelVip() {
+    var openid = document.getElementById('quickOpenid').value.trim();
+    if (!openid) return showToast('请输入用户ID', 'error');
+    if (!confirm('确认取消该用户的VIP？')) return;
+    adminFetch('/api/admin/cancel-vip', {
+      method: 'POST',
+      body: JSON.stringify({ openid: openid })
+    }).then(function(data) {
+      if (data.code === 0) {
+        showToast('已取消VIP', 'success');
+      } else {
+        showToast(data.msg || '操作失败', 'error');
+      }
+    });
+  }
+
+  // ========== 工具函数 ==========
+  function vipBadge(isVip) {
+    return isVip ? '<span class="vip-badge active">VIP</span>' : '<span class="vip-badge inactive">普通</span>';
+  }
+
+  function formatTime(ts) {
+    if (!ts || ts === 999999999999) return '永久';
+    var d = new Date(ts);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : n; }
+
+  function showToast(msg, type) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast show ' + (type || 'success');
+    setTimeout(function() { el.className = 'toast'; }, 2500);
+  }
+
+  // ========== 卡密管理 ==========
+  function loadCodes() {
+    adminFetch('/api/admin/codes').then(function(data) {
+      if (data.code === 0) {
+        renderCodes(data.data.codes);
+      }
+    });
+  }
+
+  function renderCodes(codes) {
+    if (!codes.length) {
+      document.getElementById('codesBody').innerHTML = '<tr><td colspan="8" class="empty">暂无卡密，请先生成</td></tr>';
+      return;
+    }
+    var html = '';
+    codes.forEach(function(c) {
+      html += '<tr>';
+      html += '<td style="font-family:monospace;font-size:12px;color:#4A90D9;">' + c.code + '</td>';
+      html += '<td>' + typeName(c.type) + '</td>';
+      html += '<td>' + (c.days === -1 ? '永久' : c.days + '天') + '</td>';
+      html += '<td>' + (c.status === 'unused' ? '<span class="vip-badge active">未使用</span>' : '<span class="vip-badge inactive">已使用</span>') + '</td>';
+      html += '<td class="openid" title="' + (c.usedBy || '') + '">' + (c.usedBy || '-') + '</td>';
+      html += '<td class="time">' + (c.usedAt ? formatTime(c.usedAt) : '-') + '</td>';
+      html += '<td class="time">' + formatTime(c.createdAt) + '</td>';
+      html += '<td>';
+      if (c.status === 'unused') {
+        html += '<button class="btn btn-red btn-sm" onclick="deleteCodeConfirm(\'' + c.code + '\')">删除</button>';
+      } else {
+        html += '-';
+      }
+      html += '</td></tr>';
+    });
+    document.getElementById('codesBody').innerHTML = html;
+  }
+
+  function typeName(type) {
+    var map = { weekly: '周卡', monthly: '月卡', yearly: '年卡', permanent: '永久卡' };
+    return map[type] || type;
+  }
+
+  function generateCodes() {
+    var type = document.getElementById('codeType').value;
+    var typeSelect = document.getElementById('codeType');
+    var selectedOption = typeSelect.options[typeSelect.selectedIndex];
+    var days = parseInt(selectedOption.getAttribute('data-days'));
+    var count = parseInt(document.getElementById('codeCount').value) || 1;
+    var autoCopy = document.getElementById('codeAutoCopy').checked;
+
+    if (count < 1 || count > 500) return showToast('数量范围 1-500', 'error');
+
+    adminFetch('/api/admin/codes/generate', {
+      method: 'POST',
+      body: JSON.stringify({ type: type, days: days, count: count })
+    }).then(function(data) {
+      if (data.code === 0) {
+        showToast(data.msg, 'success');
+        var codes = data.data.codes;
+        var codeTexts = codes.map(function(c) { return c.code; });
+        var listHtml = codeTexts.join('<br>');
+        document.getElementById('codeResultList').innerHTML = listHtml;
+        document.getElementById('codeResultBox').style.display = 'block';
+
+        if (autoCopy) {
+          copyToClipboard(codeTexts.join('\n'));
+          showToast('卡密已复制到剪贴板', 'success');
+        }
+        loadCodes();
+      } else {
+        showToast(data.msg || '生成失败', 'error');
+      }
+    });
+  }
+
+  function copyAllCodes() {
+    var text = document.getElementById('codeResultList').innerText;
+    if (!text) return showToast('没有可复制的卡密', 'error');
+    copyToClipboard(text);
+    showToast('已复制全部卡密', 'success');
+  }
+
+  function copyToClipboard(text) {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+  }
+
+  function deleteCodeConfirm(code) {
+    if (!confirm('确定删除卡密 ' + code + ' ？')) return;
+    adminFetch('/api/admin/code/' + encodeURIComponent(code), { method: 'DELETE' }).then(function(data) {
+      if (data.code === 0) {
+        showToast('已删除', 'success');
+        loadCodes();
+      } else {
+        showToast(data.msg || '删除失败', 'error');
+      }
+    });
+  }
+</script>
+</body>
+</html>

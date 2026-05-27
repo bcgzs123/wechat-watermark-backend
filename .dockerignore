@@ -1,0 +1,16 @@
+node_modules
+uploads
+data
+*.ps1
+*.bat
+*.vbs
+.git
+.gitignore
+render.yaml
+Dockerfile
+.dockerignore
+README.md
+start-tunnel.ps1
+start-cf-tunnel.bat
+run-tunnel.bat
+start-tunnel.vbs
